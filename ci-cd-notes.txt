@@ -1,0 +1,79 @@
+CI-CD   ==>     Continous Integration, Continous Deployment
+
+CI  ==> Continous Integration
+    - Every push merges into a shared branch and get verified automatically. install, lint, test, build on a clean machine every time.
+    - We want to ensure it's compatible with the previous branch and will not break anything and can be migrated successfully.
+
+CD  ==> Continous Delivery / Deployment
+    - Anything that passes CI is packaged and ready to ship.
+
+The idea of the CI/CD is we avoid human mistakes, like who will deploy? Is the machine off the one who will deploy has same configs to create the new release?
+Or, there's some mismatches between dependencies?? We also want not to be dependent on someone's machine.
+
+=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+
+A pipeline, end to end:
+
+Trigger     ===>        Runner      ===>        Jobs/Steps      ==>         Artifact
+
+=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+
+Trigger:
+    When should this run?
+    on push / PR / tag / schedule / workflow_dispatch
+
+    push:               every commit to a branch you care about
+    pull_request:       verify before it lands - the highest-value Trigger
+    tag:                v1.4.0 lands  
+    schedule:           nightly hours, dependency audits
+    workflow_dispatch:  a human presses a button to run a pipeline.
+
+
+
+Syntax example
+
+on:
+    push:
+        branches: [main, dev]
+    pull_request:
+    workflow_dispatch:
+
+
+NOTE: not specifying anything after pull_request makes it run after every PR.
+
+=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+
+Runners:
+    who's compmputer runs it?
+
+Hosted:
+    The platform hands you a fresh ubuntu box per job. Zero setup, billed by a minute (github-actions, gitlab-pipelines)
+    runs-on: ubuntu-latest      // this is the Syntax
+
+Self-Hosted:
+    Your own machine registers itself as a runner. For private networks, big caches, special hardwares.
+    runs-on: [self-hosted, gpu]      // the names of the machines may be different
+
+
+=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+
+Jobs:
+    Units of work that can run in parallel
+    Each job gets its own machine. needs: chains them when order matters.   (make one depend on another-job)
+    For example make (test-job) waits for (build-job)
+
+
+=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+
+Steps:
+    The commands in the jobs. you can create your own steps or get an already built ones from Github-Actions
+
+=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+
+Secrets:
+    The pipeline itself can't see these secrets, but they are injected at the runtime, And can't be exposed in the logs of the container
+
+=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+
+Artifacts:
+    The only things that servives after the pipeline completes, like images, binaries, coverage logs. Everything other than Artifacts dies with the runner.
