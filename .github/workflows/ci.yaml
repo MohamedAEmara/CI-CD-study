@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+
+    # The NestJS app lives in the cicd-demo subfolder, so run every command from there
+    defaults:
+      run:
+        working-directory: cicd-demo
+
+    steps:
+      # Checkout the repository
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1     ## From GitHub Marketplace
+
+      # Setup Node.js environment
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22      ## This must match the version in the dockerfile
+          cache: 'npm'
+          cache-dependency-path: cicd-demo/package-lock.json   ## lock file is in the subfolder, not the repo root
+
+      # Install dependencies
+      - name: Install dependencies
+        run: npm install      ## npm ci can be used if you want to install dependencies based on package-lock.json
+
+      # Run end-to-end tests (npm test only looks for *.spec.ts unit tests, and there are none yet)
+      - name: Run e2e tests
+        run: npm run test:e2e
+
+      # Build the project
+      - name: Build project
+        run: npm run build
