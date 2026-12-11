@@ -1,0 +1,22 @@
+To run the Dockerfile, we just want to build the image first:
+    $ docker build .        // path of the working directory
+    // You can add a tag to the docker-image with -t flag (docker build -t nestjs-app)
+
+To verify the image is created:
+    $ docker images
+    // This will show all docker images on your machine, you should see the (nestjs-app) image.
+
+
+After building the image, we can run it with this command and specify the port-mapping:
+    $ docker run -d --name ci-ci-demo -p 3020:3000 nest-app
+    // -d flag      ==>     to make this command run in the background
+    // -p flag      ==>     to specify the port mapping (external:internal)
+    // --name       ==>     to sepcify the name of the container
+
+We can verify the running of the container with this command:
+    $ docker ps
+
+We can stop the container:
+    $ docker stop <CONTAINER-NAME>
+
+
