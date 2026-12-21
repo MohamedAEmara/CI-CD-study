@@ -1,0 +1,87 @@
+name: CI/CD
+
+on:
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+
+    # The NestJS app lives in the cicd-demo subfolder, so run every command from there
+    defaults:
+      run:
+        working-directory: cicd-demo
+    steps:
+      # Checkout the repository
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+        ## From GitHub Marketplace
+
+      # Setup Node.js environment
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          ## This must match the version in the dockerfile
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: cicd-demo/package-lock.json
+      # Install dependencies
+      - name: Install dependencies
+        run: npm install      ## npm ci can be used if you want to install dependencies based on package-lock.json
+
+      # Run end-to-end tests (npm test only looks for *.spec.ts unit tests, and there are none yet)
+      - name: Run e2e tests
+        run: npm run test:e2e
+
+      # Build the project
+      - name: Build project
+        run: npm run build
+
+      - name: Build Docker image
+        run: docker build -t cicd-demo:${{ github.sha }} .
+
+      - name: Save Docker image to tar archive
+        run: |
+          mkdir -p image-artifact
+          docker save cicd-demo:${{ github.sha }} -o image-artifact/cicd-demo.tar
+
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: docker-image
+          path: cicd-demo/image-artifact/cicd-demo.tar
+          retention-days: 1
+
+  push-to-dockerhub:
+    runs-on: ubuntu-latest
+    # Waits for the first job to complete first
+    needs:
+      - test-and-build
+    steps:
+      - name: Download Docker image artifact
+        uses: actions/download-artifact@v8.0.1
+        with:
+          name: docker-image
+          path: image-artifact
+
+      - name: Load Docker image
+        run: docker load -i image-artifact/cicd-demo.tar
+
+      # Log in to Docker Hub using secrets
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PASSWORD }}
+
+      # Tag and push the image to Docker Hub
+      - name: Tag and Push Docker image
+        run: |
+          # Tag with GitHub SHA
+          docker tag cicd-demo:${{ github.sha }} ${{ secrets.DOCKERHUB_USERNAME }}/cicd-demo:${{ github.sha }}
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/cicd-demo:${{ github.sha }}
+
+          # Tag with 'latest'
+          docker tag cicd-demo:${{ github.sha }} ${{ secrets.DOCKERHUB_USERNAME }}/cicd-demo:latest
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/cicd-demo:latest
