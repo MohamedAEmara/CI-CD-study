@@ -1,0 +1,51 @@
+Artifact vs DockerHub   ==>     Why do we need both in the CI/CD pipeline?
+
+The pipeline (new-ci.yaml) has two jobs:
+
+test-and-build      ===>        upload artifact     ===>        push-to-dockerhub       ===>        DockerHub
+
+=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+
+What is inside the artifact?
+    NOT a copy of the repo.
+    It's the Docker image itself, saved into one file (cicd-demo.tar) with (docker save).
+
+    $ docker save cicd-demo:<sha> -o image-artifact/cicd-demo.tar       // image  ==> .tar file
+    $ docker load -i image-artifact/cicd-demo.tar                       // .tar file ==> image
+
+=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+
+Why do we need the artifact?
+    Each job gets its own fresh machine.
+    The image built in (test-and-build) dies with its runner, so (push-to-dockerhub) can't see it.
+    The artifact is the middle place that moves the image from job 1 to job 2 inside the same run.
+
+    upload-artifact     ==>     job 1 puts the .tar on GitHub
+    download-artifact   ==>     job 2 takes the .tar from GitHub (NOT from DockerHub)
+
+=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+
+Why do we need DockerHub then?
+    We don't download from DockerHub in the pipeline, we PUSH to it.
+    DockerHub is the permanent home of the image, any server can pull it and run it:
+    $ docker pull <username>/cicd-demo:latest
+
+    The artifact can't do this job:
+        - It's temporary (retention-days: 1  ==>  deleted after 1 day)
+        - You can't (docker pull) from it, you need GitHub access to download it
+
+=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+
+Quick comparison:
+
+                    Artifact                                DockerHub
+    Goal:           move files between jobs of one run      store the image for deployment
+    Lifetime:       temporary (retention-days)              permanent
+    Who uses it:    the workflow itself                     any server with (docker pull)
+
+=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+
+NOTE: If build and push are in ONE job (like the old cd.yaml), we don't need the artifact at all,
+      the image is pushed directly from the same machine.
+      So the artifact is the optional part, NOT DockerHub.
+      We split them into two jobs to keep each stage separate and to learn how to pass files between jobs.
