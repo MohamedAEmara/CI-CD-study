@@ -1,4 +1,4 @@
-name: CI
+name: CI/CD
 
 on:
   pull_request:
@@ -13,7 +13,6 @@ jobs:
     defaults:
       run:
         working-directory: cicd-demo
-
     steps:
       # Checkout the repository
       - name: Checkout code
@@ -24,10 +23,10 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7.2.0
         with:
-          node-version: 22      ## This must match the version in the dockerfile
+          ## This must match the version in the dockerfile
+          node-version: 22
           cache: 'npm'
-          cache-dependency-path: cicd-demo/package-lock.json   ## lock file is in the subfolder, not the repo root
-
+          cache-dependency-path: cicd-demo/package-lock.json
       # Install dependencies
       - name: Install dependencies
         run: npm install      ## npm ci can be used if you want to install dependencies based on package-lock.json
@@ -40,31 +39,21 @@ jobs:
       - name: Build project
         run: npm run build
 
-
-      # Save Dockerfile to tar archive
-      ###
-      #   1- Create a new folder
-      #   2- save the image to this parth
-      #       retention-days: How long to keep this artifact on github
-      # Build the Docker image so there is something to save
       - name: Build Docker image
         run: docker build -t cicd-demo:${{ github.sha }} .
 
       - name: Save Docker image to tar archive
-        run: |    ## "|" keeps each line a separate command
+        run: |
           mkdir -p image-artifact
           docker save cicd-demo:${{ github.sha }} -o image-artifact/cicd-demo.tar
 
-      - name: Upload Docker image as artifact
-        uses: actions/upload-artifact@v7.0.1
+      - uses: actions/upload-artifact@v7.0.1
         with:
           name: docker-image
           path: cicd-demo/image-artifact/cicd-demo.tar
           retention-days: 1
 
-
   push-to-dockerhub:
-    # 1- Download and load the created image
     runs-on: ubuntu-latest
     # Waits for the first job to complete first
     needs:
@@ -75,20 +64,24 @@ jobs:
         with:
           name: docker-image
           path: image-artifact
-      # 2- Login to DockerHub using secrets
-      - name: Login to DockerHub
+
+      - name: Load Docker image
+        run: docker load -i image-artifact/cicd-demo.tar
+
+      # Log in to Docker Hub using secrets
+      - name: Log in to Docker Hub
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_PASSWORD }}
 
-      # 3- Build & push the image to DockerHub
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v6
-        with:
-          context: ./cicd-demo
-          file: ./cicd-demo/Dockerfile
-          push: true
-          tags: |
-            ${{ secrets.DOCKERHUB_USERNAME }}/cicd-demo:latest
-            ${{ secrets.DOCKERHUB_USERNAME }}/cicd-demo:${{ github.sha }}
+      # Tag and push the image to Docker Hub
+      - name: Tag and Push Docker image
+        run: |
+          # Tag with GitHub SHA
+          docker tag cicd-demo:${{ github.sha }} ${{ secrets.DOCKERHUB_USERNAME }}/cicd-demo:${{ github.sha }}
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/cicd-demo:${{ github.sha }}
+
+          # Tag with 'latest'
+          docker tag cicd-demo:${{ github.sha }} ${{ secrets.DOCKERHUB_USERNAME }}/cicd-demo:latest
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/cicd-demo:latest
