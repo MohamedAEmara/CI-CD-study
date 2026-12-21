@@ -46,8 +46,12 @@ jobs:
       #   1- Create a new folder
       #   2- save the image to this parth
       #       retention-days: How long to keep this artifact on github
-      - name: Save Dockerfile to tar archive
-        run:
+      # Build the Docker image so there is something to save
+      - name: Build Docker image
+        run: docker build -t cicd-demo:${{ github.sha }} .
+
+      - name: Save Docker image to tar archive
+        run: |    ## "|" keeps each line a separate command
           mkdir -p image-artifact
           docker save cicd-demo:${{ github.sha }} -o image-artifact/cicd-demo.tar
 
@@ -55,7 +59,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.1
         with:
           name: docker-image
-          path: image-artifact/cicd-demo.tar
+          path: cicd-demo/image-artifact/cicd-demo.tar
           retention-days: 1
 
 
